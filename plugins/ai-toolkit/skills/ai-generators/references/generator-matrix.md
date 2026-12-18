@@ -31,13 +31,13 @@ in the built-in `bricks-ctor` skill's `references/buttress.md`.
 | `realtimeTranscription` | local pipeline | wherever its STT + VAD generators run | Continuous live transcription: references an STT (GGML) generator + a VAD generator; tune slice duration / min duration / process intervals |
 | `platformStt` | native platform recognition | per platform | Zero-download, locale property; platform accuracy/limits apply |
 | `appleStt` | native Apple recognition | iOS 26+, macOS 26+ — **not tvOS** | Newer Apple recognition stack |
-| `onnxStt` | local, transformers.js/ONNX | all incl. web | Any converted HF model; Buttress-offloadable |
+| `onnxStt` | local, transformers.js/ONNX | all incl. web | Any converted HF model; Buttress-offloadable at runtime (`buttressConnectionSettings` not yet in types / editor UI; needs `// @ts-ignore` in TS) |
 
 ## Text-to-speech
 
 | Generator | Runs | Platforms | Notes |
 |---|---|---|---|
-| `tts` (ONNX) | local | all **including web** (webgpu/wasm) | The portable local TTS choice; Buttress-offloadable |
+| `tts` (ONNX) | local | all **including web** (webgpu/wasm) | The portable local TTS choice; Buttress-offloadable at runtime (`buttressConnectionSettings` not yet in types / editor UI; needs `// @ts-ignore` in TS) |
 | `ggmlTts` | local, llama.cpp-based | native + desktop, **no web** (no vocoder) | HF GGUF TTS models; Buttress-offloadable |
 | `appleTts` | native Apple synthesis | Apple platforms | Zero setup, system voices |
 | `openaiTts` | cloud | any | API key + endpoint properties |

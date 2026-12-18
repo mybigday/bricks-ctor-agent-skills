@@ -1,6 +1,6 @@
 ---
 name: ai-model-selection
-description: Use when choosing or changing the actual model for an AI feature in a BRICKS app — which GGUF, which quantization, which size — and when checking whether target devices or a Buttress server can run it. Encodes hardware sizing rules - RAM budgets (the llm/GGML generator requires devices with more than 8GB RAM), OS memory ceilings, acceleration per platform (Metal on M1+/A17+, OpenCL on Adreno 700+, Hexagon NPU on Snapdragon 8 Gen 1+, Vulkan/CUDA on desktop, WebGPU on web), context-length vs memory trade-offs, platform quantization ladders, and Buttress server capability ladders plus verified Buttress model compatibility (Qwen 3.5, Gemma 4, Qwen 4). Uses huggingface_search / huggingface_select to inspect GGUF metadata before committing. Also covers when a cloud model is the better call. Triggers on "which model", "will this run on the device", "the model is too slow / too big", "pick a GGUF", "which Buttress model". Do NOT use for choosing generators (use ai-generators) or for the CTOR editor's own chat model.
+description: Use when choosing or changing the actual model for an AI feature in a BRICKS app — which GGUF, which quantization, which size — and when checking whether target devices or a Buttress server can run it. Encodes hardware sizing rules - RAM budgets (the llm/GGML generator requires devices with more than 8GB RAM), acceleration per platform (Metal on M1+/A17+, OpenCL on Adreno 700+, Hexagon NPU on Snapdragon 8 Gen 1+, Vulkan/CUDA on desktop, WebGPU on web), context-length vs memory trade-offs, quantization ladders, and Buttress server capability ladders plus verified Buttress model compatibility (Qwen 3.5, Gemma 4, Qwen 4). Uses huggingface_search / huggingface_select to inspect GGUF metadata before committing. Also covers when a cloud model is the better call. Triggers on "which model", "will this run on the device", "the model is too slow / too big", "pick a GGUF", "which Buttress model". Do NOT use for choosing generators (use ai-generators) or for the CTOR editor's own chat model.
 license: MIT
 metadata:
   version: 0.2.0
@@ -10,7 +10,7 @@ metadata:
 # Model & Hardware Selection
 
 Size the model to the worst device it must run on — or to the Buttress server
-when offloading. Hardware details and OS memory ceilings live in
+when offloading. Hardware details live in
 [references/hardware-matrix.md](references/hardware-matrix.md), starter models
 in [references/model-catalog.md](references/model-catalog.md), and verified
 Buttress `ggml-llm` results in
@@ -24,32 +24,39 @@ model."
 1. **Pin the worst target device** (ask if unknown): exact SoC and physical RAM
    matter more than the platform name. "Android box" spans 2 GB junk to 16 GB
    Genio.
-2. **Pick the size class from RAM band, OS ceiling, and SoC** (see the catalog
-   and hardware matrix for concrete current files):
-   - < 4 GB RAM → no on-device LLM; offload to Buttress / LAN server, or use
-     vendor NPU bundles / tiny ONNX where available. STT/VAD still fine
+2. **Pick the size class** from the device (see the catalog for concrete
+   current GGUFs):
+   - < 4 GB RAM → no on-device LLM; NPU path with vendor bundles, tiny ONNX
+     models, Buttress offload, or a LAN/cloud endpoint. STT/VAD still fine
      (Whisper tiny/base).
-   - 4–8 GB (below `llm`'s > 8 GB supported floor) → prefer Buttress offload or
-     NPU presets; when local fallback is forced, stay in 0.8B–2B class within
-     iOS jetsam / Android LMK headroom.
-   - 8–12 GB (`llm`'s supported floor) → 2B–4B class on A17+/M1+ or Snapdragon
-     8 Gen 1+ (vision requires ≥ 5.5 GB RAM and ≥ 6 CPU cores).
-   - Flagship 12 GB+ / desktop ≥ 16 GB or dGPU → 4B on flagship mobile/tablet;
-     9B–12B viable on desktop Metal/CUDA/Vulkan.
-3. **Pick quantization by platform**: start `Q4_K_M` on Apple Metal and
-   desktop; prefer `Q4_0` on Android for ≥ 3B models (faster ARM/Hexagon repack
-   and lower load RAM). Step up (`Q5`/`Q6`/`Q8`) only on desktop-class RAM;
-   prefer a smaller current model at 4-bit over the same model at `Q3`.
-4. **Budget memory**: on mobile cold start, keep GGUF weights + KV cache +
-   runtime overhead (+ `1.1×` `mmproj` when vision is on) within
-   `min(60% of physical RAM, RAM - 1.2 GB)` — tighter under iOS jetsam
-   (6 GB ≈ 1.7 GB peak, 8 GB ≈ 3–3.5 GB). When memory is tight, halving context
-   length is the cheapest lever (a menu Q&A rarely needs more than 4K).
+   - 4–8 GB (below `llm`'s > 8 GB floor) → prefer Buttress offload or NPU
+     generators on supported silicon; when local fallback is forced, stay in
+     0.8B–2B class, Q4.
+   - > 8 GB (the `llm` generator's stated floor) → 2B–4B comfortable on mobile
+     and tablets.
+   - Desktop ≥ 16 GB / dGPU → 9B–12B viable (CUDA/Vulkan/Metal).
+3. **Pick quantization**: start `Q4_K_M` (the size/quality workhorse; on
+   Android for ≥ 3B models, the on-device sizing heuristics prefer `Q4_0`
+   for Hexagon prefill speedup and lower load memory — see
+   [references/hardware-matrix.md](references/hardware-matrix.md)). Step up
+   (`Q5`/`Q6`/`Q8`) only on desktop-class RAM; step down (`Q3`) only as a last
+   resort before shrinking the parameter count — a smaller current model at
+   4-bit usually beats the same model at `Q3`.
+4. **Budget memory**, rough rule: GGUF file size + ~1–2 GB runtime overhead +
+   KV cache that grows with context length. For tighter mobile estimates
+   (cold-start `min(60% of RAM, RAM - 1.2 GB)`, iOS jetsam / Android LMK
+   ceilings, and the ≥ 5.5 GB / ≥ 6 cores multimodal gate — sizing heuristics
+   in [references/hardware-matrix.md](references/hardware-matrix.md), not
+   measured on BRICKS devices), check the hardware matrix before picking a
+   size. When memory is tight, halving the context length is the cheapest
+   lever — size the context to the feature (a menu Q&A rarely needs more than
+   4K).
 5. **Verify before committing**: inspect the actual GGUF with
    `huggingface_search` / `huggingface_select` — they expose metadata
    (architecture, context_length, size) so you never guess from the repo name.
    Set the generator's model URL + hash from the selected file (for split
-   GGUFs over Buttress, also pin shard 1's repo-relative path in `_hfRepoInfo.file`).
+   GGUFs over Buttress, also pin shard 1's repo-relative path in
+   `_hfRepoInfo.file`).
 6. **Smoke test where it counts**: the web simulator proves wiring, not
    speed (single-threaded). Judge latency on the real device — deploy and
    check first-token time and tokens/sec with a realistic prompt.
@@ -67,11 +74,14 @@ In order, cheapest first:
 4. Smaller current model (`4B → 2B → 0.8B`) — usually better than deep quant
    cuts.
 5. Move inference off-device: Buttress remote inference first — `llm`,
-   `mlxLlm`, `speechInference`, `ggmlTts`, `typedDecision`, `onnxStt`, `tts`,
-   and `vectorStore` (`ggml` source) offload to a workspace-bound GPU server
-   with the same generator events and a `use-local` fallback (wiring in the
-   built-in `bricks-ctor` skill's `references/buttress.md`) — or a LAN
-   llama.cpp/ollama server via `openaiLlm`.
+   `mlxLlm`, `speechInference`, `ggmlTts`, `typedDecision`, and `vectorStore`
+   (`ggml` source), plus `onnxStt` and `tts` (runtime-supported;
+   `buttressConnectionSettings` is not in their types yet — needs
+   `// @ts-ignore` in TS and is not shown in the editor), offload to a
+   workspace-bound GPU server with the same generator events (`no-op` fallback
+   for server-class models; `use-local` only when the device fits the model;
+   wiring in the built-in `bricks-ctor` skill's `references/buttress.md`) — or
+   a LAN llama.cpp/ollama server via `openaiLlm`.
 6. Cloud model — accept the offline consequence explicitly with the user.
 
 ## Buttress model selection & server sizing
