@@ -58,7 +58,7 @@ Same acceleration pattern as LLM; same RAM caution.
 
 ## On-Device Sizing Heuristics
 
-The thresholds below are sizing heuristics from `llama.rn` mobile app
+The thresholds below are sizing heuristics from mobile `llama.cpp` app
 practice, **not measured on BRICKS devices**. Use them as
 starting estimates alongside BRICKS's stated `> 8 GB` floor for `llm`, then
 verify on real target hardware:

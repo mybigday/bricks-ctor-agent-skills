@@ -109,9 +109,9 @@ larger parameter classes up to 35B+ MoE) that do not fit on-device.
 
 ### Pick the Buttress model by host capability
 
-Full verified matrix (Buttress 2.26, `@fugood/llama.node` 1.8.0, `llama.cpp`
-b13151; all four rows pass chat, tool calling, 5/5 strict `json_schema`, GBNF
-grammar, thinking ON/OFF, and vision) lives in
+Full verified matrix (Buttress 2.26, `llama.cpp` b13151; all four rows pass
+chat, tool calling, 5/5 strict `json_schema`, GBNF grammar, thinking ON/OFF,
+and vision) lives in
 [references/buttress-models.md](references/buttress-models.md). Memory numbers
 below are from `--test-caps` on one Apple M3 Max host at `n_ctx = 8192`,
 `q8_0` KV — run `--test-caps` on your server before deploying:
@@ -131,8 +131,8 @@ below are from `--test-caps` on one Apple M3 Max host at `n_ctx = 8192`,
 - **Thinking + strict JSON:** Set `completionEnableThinking: false` for strict
   `json_schema`; use `temperature ~ 0.6` and `completionThinkingBudgetTokens`
   when thinking is on.
-- **Gemma 3 note (verified 2026-12-18 on Buttress 2.26, `@fugood/llama.node`
-  1.8.0, `llama.cpp` b13151):** The older documented server default
+- **Gemma 3 note (verified 2026-12-18 on Buttress 2.26, `llama.cpp` b13151):**
+  The older documented server default
   (`ggml-org/gemma-3-12b-it-qat-GGUF`) failed chat at `temperature = 0`, hit
   digit loops on math and 1/5 strict `json_schema` runs in parallel mode, and
   has no tool-call template. Use `google/gemma-4-12B-it-qat-q4_0-gguf` instead.

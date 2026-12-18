@@ -6,7 +6,7 @@
   selection ladder, split-GGUF wiring guidance, and a live-verified
   `references/buttress-models.md` matrix for `ggml-llm` (`Qwen3.5-4B`,
   `Gemma 4 E4B`, `Gemma 4 12B QAT`, `Qwen4-35B-A3B` on `Buttress 2.26`,
-  `@fugood/llama.node` 1.8.0, `llama.cpp` b13151); updates on-device model
+  `llama.cpp` b13151); updates on-device model
   selection and `references/model-catalog.md` / `references/hardware-matrix.md`
   to current HF-verified GGUFs with device-tier memory ceilings and explicit
   provenance labels; updates the Buttress-offloadable generator list across
