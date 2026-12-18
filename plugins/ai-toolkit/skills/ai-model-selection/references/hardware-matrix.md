@@ -7,8 +7,9 @@ desktop backend.
 ## LLM (GGML / llama.cpp)
 
 Hard requirement: **device RAM > 8 GB** for the `llm` generator. Devices
-below it can still ship LLM features via Buttress remote inference (`llm` /
-`mlxLlm` / `speechInference` offload to a workspace-bound GPU server — setup
+below it can still ship LLM features via Buttress remote inference (`llm`,
+`mlxLlm`, `speechInference`, `ggmlTts`, `typedDecision`, `onnxStt`, `tts`, and
+`vectorStore` (`ggml` source) offload to a workspace-bound GPU server — wiring
 in the built-in `bricks-ctor` skill's `references/buttress.md`).
 
 | Platform | Acceleration | Notes |

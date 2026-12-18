@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **ai-toolkit 0.2.0** — `ai-model-selection` adds Buttress server-sizing rules,
+  per-family feature guidance, and a live-verified `references/buttress-models.md`
+  compatibility matrix for `ggml-llm` (`Buttress 2.26`, `@fugood/llama.node` 1.8.0,
+  `llama.cpp` b13151); updates the Buttress-offloadable generator list across
+  `ai-model-selection` and `ai-generators` to match all eight supported backends.
 - **device-telemetry 0.1.0** — new plugin with the `bricks-telemetry` skill, moved out of
   the bricks-cli project-skill bundle (never released there) because Activity Log access
   is not something every user has or needs. Fault diagnosis, behaviour analysis, and

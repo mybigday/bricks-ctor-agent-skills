@@ -31,14 +31,14 @@ in the built-in `bricks-ctor` skill's `references/buttress.md`.
 | `realtimeTranscription` | local pipeline | wherever its STT + VAD generators run | Continuous live transcription: references an STT (GGML) generator + a VAD generator; tune slice duration / min duration / process intervals |
 | `platformStt` | native platform recognition | per platform | Zero-download, locale property; platform accuracy/limits apply |
 | `appleStt` | native Apple recognition | iOS 26+, macOS 26+ — **not tvOS** | Newer Apple recognition stack |
-| `onnxStt` | local, transformers.js/ONNX | all incl. web | Any converted HF model |
+| `onnxStt` | local, transformers.js/ONNX | all incl. web | Any converted HF model; Buttress-offloadable |
 
 ## Text-to-speech
 
 | Generator | Runs | Platforms | Notes |
 |---|---|---|---|
-| `tts` (ONNX) | local | all **including web** (webgpu/wasm) | The portable local TTS choice |
-| `ggmlTts` | local, llama.cpp-based | native + desktop, **no web** (no vocoder) | HF GGUF TTS models |
+| `tts` (ONNX) | local | all **including web** (webgpu/wasm) | The portable local TTS choice; Buttress-offloadable |
+| `ggmlTts` | local, llama.cpp-based | native + desktop, **no web** (no vocoder) | HF GGUF TTS models; Buttress-offloadable |
 | `appleTts` | native Apple synthesis | Apple platforms | Zero setup, system voices |
 | `openaiTts` | cloud | any | API key + endpoint properties |
 
@@ -49,7 +49,8 @@ in the built-in `bricks-ctor` skill's `references/buttress.md`.
 | `vadInference` | Voice-activity detection (whisper.cpp) | Web preview: WASM CPU. Pair with STT for push-free voice UX |
 | `traditionalVad` | Non-ML VAD | Cheapest wake gate |
 | `reranker` | Local rerank (llama.cpp) | Quality boost on vectorStore results; RAM note like `llm` |
-| `vectorStore` | Vector DB for semantic search / RAG | Embedding source `ggml` (on-device GGUF) **or** OpenAI-compatible API (OpenAI/ollama/llama.cpp server). Commands: load/release/reset, **insert file (Office/OpenOffice/PDF)**, insert text, remove file, search, cancel download. Set chunk size below the embedding model's context; tokenizer model can reuse the LLM's GGUF (loads vocab-only) |
+| `typedDecision` | Typed `choice` / `score` / `noul` answers (GGML) | Local GGUF decision model; Buttress-offloadable |
+| `vectorStore` | Vector DB for semantic search / RAG | Embedding source `ggml` (on-device GGUF; Buttress-offloadable) **or** OpenAI-compatible API (OpenAI/ollama/llama.cpp server). Commands: load/release/reset, **insert file (Office/OpenOffice/PDF)**, insert text, remove file, search, cancel download. Set chunk size below the embedding model's context; tokenizer model can reuse the LLM's GGUF (loads vocab-only) |
 | `assistant` | Conversational agent orchestrating LLM + STT + TTS + MCP tools + file search (RAG) with auto-summary | LLM slot accepts GGML/MLX/OpenAI/QNN/ONNX/Anthropic/NeuroPilot generators. Live policies (`only-in-use`) release LLM/STT/TTS/file-search contexts when idle — important on low-RAM devices. Auto-summary (context compaction) currently GGML-only. File search: citation count + score threshold. MCP generators plug in as tools; guardrail hooks available. Events: generating/finished/messages-update/heatup/log/error |
 | `dataBank` | Subscribe to shared Data Bank properties | The live-update data path (not AI, often paired) |
 

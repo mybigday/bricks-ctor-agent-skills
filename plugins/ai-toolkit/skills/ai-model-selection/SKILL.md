@@ -1,17 +1,20 @@
 ---
 name: ai-model-selection
-description: Use when choosing or changing the actual model for an AI feature in a BRICKS app — which GGUF, which quantization, which size — and when checking whether target devices can run it. Encodes hardware sizing rules - RAM budgets (the llm/GGML generator requires devices with more than 8GB RAM), acceleration per platform (Metal on M1+/A17+, OpenCL on Adreno 700+, Hexagon NPU on Snapdragon 8 Gen 1+, Vulkan/CUDA on desktop, WebGPU on web), context-length vs memory trade-offs, and quantization ladders. Uses the huggingface_search / huggingface_select tools to inspect GGUF metadata before committing, and lists starter models proven in BRICKS bundles (BricksDisplay/whisper-ggml for STT; Qwen 2.5 0.5B/1.5B, Gemma 2 2B class for constrained devices). Also covers when a cloud model is the better call. Triggers on "which model", "will this run on the device", "the model is too slow / too big", "pick a GGUF". Do NOT use for choosing generators (use ai-generators) or for the CTOR editor's own chat model.
+description: Use when choosing or changing the actual model for an AI feature in a BRICKS app — which GGUF, which quantization, which size — and when checking whether target devices or a Buttress server can run it. Encodes hardware sizing rules - RAM budgets (the llm/GGML generator requires devices with more than 8GB RAM), acceleration per platform (Metal on M1+/A17+, OpenCL on Adreno 700+, Hexagon NPU on Snapdragon 8 Gen 1+, Vulkan/CUDA on desktop, WebGPU on web), context-length vs memory trade-offs, quantization ladders, and Buttress server sizing plus verified Buttress model compatibility (Qwen 2.5, Qwen 3, Qwen 3.5, Gemma 3, Gemma 4). Uses huggingface_search / huggingface_select to inspect GGUF metadata before committing. Also covers when a cloud model is the better call. Triggers on "which model", "will this run on the device", "the model is too slow / too big", "pick a GGUF", "which Buttress model". Do NOT use for choosing generators (use ai-generators) or for the CTOR editor's own chat model.
 license: MIT
 metadata:
-  version: 0.1.0
+  version: 0.2.0
   author: BRICKS
 ---
 
 # Model & Hardware Selection
 
-Size the model to the worst device it must run on. Hardware details live in
-[references/hardware-matrix.md](references/hardware-matrix.md); starter models
-in [references/model-catalog.md](references/model-catalog.md).
+Size the model to the worst device it must run on — or to the Buttress server
+when offloading. Hardware details live in
+[references/hardware-matrix.md](references/hardware-matrix.md), starter models
+in [references/model-catalog.md](references/model-catalog.md), and verified
+Buttress `ggml-llm` results in
+[references/buttress-models.md](references/buttress-models.md).
 
 **Announce at start:** "I'm using the ai-model-selection skill to size the
 model."
@@ -53,12 +56,61 @@ In order, cheapest first:
    the #1 cause of "it's so slow").
 3. Smaller quant (Q4 → Q3) — quality check afterwards.
 4. Smaller model (1.5B → 0.5B) — usually better than deep quant cuts.
-5. Move inference off-device: Buttress remote inference first — the `llm` /
-   `mlxLlm` / `speechInference` generators offload to a workspace-bound GPU
-   server with the generator config unchanged and a `use-local` fallback
-   (setup in the built-in `bricks-ctor` skill's `references/buttress.md`) —
-   or a LAN llama.cpp/ollama server via `openaiLlm`.
+5. Move inference off-device: Buttress remote inference first — `llm`,
+   `mlxLlm`, `speechInference`, `ggmlTts`, `typedDecision`, `onnxStt`, `tts`,
+   and `vectorStore` (`ggml` source) offload to a workspace-bound GPU server
+   with the same generator events and a `use-local` fallback (wiring in the
+   built-in `bricks-ctor` skill's `references/buttress.md`) — or a LAN
+   llama.cpp/ollama server via `openaiLlm`.
 6. Cloud model — accept the offline consequence explicitly with the user.
+
+## Buttress model selection & server sizing
+
+Offload to Buttress when target devices sit below the 8 GB `llm` RAM floor,
+share one LAN GPU, or need model capabilities (tool calling, thinking, vision,
+larger parameter classes) that do not fit on-device.
+
+### What to check on the server first
+
+1. **Usable memory vs. weights + KV cache:** Compare the server's announced
+   `usableBytes` (or `bricks-buttress --test-caps ggml-llm`) against the GGUF
+   size + KV cache + ~0.7–1.0 GB for an `mmproj` projector when vision is on.
+2. **Total `n_ctx` is split across `n_parallel` slots:** Buttress defaults to
+   `n_parallel = 4`, so `n_ctx = 8192` in `config.toml` gives 2048 tokens per
+   concurrent request. Raise `n_ctx` or lower `n_parallel` when prompts exceed
+   one slot.
+3. **Cut KV memory cleanly:** Set `flash_attn_type = "on"` (or `"auto"`) with
+   `cache_type_k = "q8_0"` and `cache_type_v = "q8_0"` in `[runtime]` — roughly
+   halves KV cache RAM vs `f16`.
+4. **Vision requires server-side `enable_mtmd = true`:** Supply the matching
+   `mmproj` (auto-discovered from the repo or pinned via `mmproj_filename` /
+   `mmproj_url`) in `config.toml`; client multimodal properties are not sent
+   over Buttress.
+
+### Pick the model family by feature need
+
+Full verified matrix (Buttress 2.26, `@fugood/llama.node` 1.8.0, `llama.cpp`
+b13151) lives in [references/buttress-models.md](references/buttress-models.md):
+
+- **Fast chat, strict `json_schema`, tool calling (no thinking, no vision):**
+  `Qwen/Qwen2.5-1.5B-Instruct-GGUF` (1.12 GB, ~1.2 GB total RAM @ 8K `q8_0`).
+- **General chat + tools + strict `json_schema` + thinking (text-only):**
+  **Qwen 3** family (e.g. `unsloth/Qwen3-8B-GGUF` at 5.03 GB, or larger siblings
+  like `Qwen3-30B-A3B` when server VRAM permits). Disable thinking for strict
+  JSON; use `temperature ~ 0.6` and `completionThinkingBudgetTokens` when
+  thinking is on.
+- **Vision + tools + strict `json_schema` + thinking (compact):** **Qwen 3.5**
+  (`unsloth/Qwen3.5-4B-GGUF` + `mmproj-BF16.gguf`, 3.42 GB; use ≥ 512 px images
+  for OCR) or **Gemma 4** (`unsloth/gemma-4-E4B-it-GGUF` + `mmproj-BF16.gguf`,
+  5.97 GB; scales up to `gemma-4-26B/31B` on large GPUs).
+- **Gemma 3 note (as verified on 2026-12-18 with Buttress 2.26,
+  `@fugood/llama.node` 1.8.0, `llama.cpp` b13151):**
+  `ggml-org/gemma-3-12b-it-qat-GGUF` has no native tool-call template and
+  showed empty chat output at `temperature = 0`, math digit loops, and 4/5
+  strict `json_schema` on Buttress parallel mode (missing `<bos>` isolated on
+  math loops, suspected on chat/JSON — see
+  [references/buttress-models.md](references/buttress-models.md)). Use Gemma 4
+  or Qwen 3/3.5 instead until re-verified on a newer runtime.
 
 ## STT / TTS / embedding models
 

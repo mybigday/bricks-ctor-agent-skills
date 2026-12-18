@@ -25,7 +25,7 @@ variants are faster and more accurate when the language is known.
 | Desktop / >8 GB RAM devices | 3B–8B @ Q4–Q5 | Llama 3 8B class (upper bound of the NeuroPilot bundle tiers; comfortable on desktop GPUs) |
 | Web preview | smallest only | Functional checks; single-threaded — never judge speed here |
 | LAN server (`openaiLlm` → ollama / llama.cpp server) | anything the server fits | Middle path: bigger models, local-network privacy, no per-token cost |
-| Buttress server (`llm` / `mlxLlm` / `speechInference` offload) | anything the server fits | Transparent offload: generator config + events unchanged, `use-local` fallback; setup in the built-in `bricks-ctor` skill's `references/buttress.md` |
+| Buttress server (`llm`, `mlxLlm`, `speechInference`, `ggmlTts`, `typedDecision`, `onnxStt`, `tts`, `vectorStore` (`ggml`)) | anything the server fits | Transparent offload with `use-local` fallback; see [references/buttress-models.md](references/buttress-models.md) for verified `ggml-llm` models and the built-in `bricks-ctor` skill's `references/buttress.md` for wiring |
 
 ## Quantization ladder
 
@@ -45,5 +45,7 @@ tokenizer model = your LLM's GGUF (loads vocab-only, saves a download).
   job — bigger models mostly add latency here.
 - Open-ended conversation, multilingual nuance, tool use: 3B+; consider the
   `assistant` generator's auto-summary to survive small contexts.
-- Vision (describe what the camera sees): `mlxLlm` VLM models on Apple
-  hardware; otherwise cloud.
+- Vision (describe what the camera sees): `llm` (GGML) over Buttress with
+  server `enable_mtmd = true` + matching `mmproj` (verified with Qwen 3.5 and
+  Gemma 4 in [references/buttress-models.md](references/buttress-models.md)),
+  `mlxLlm` VLM models on Apple hardware, or cloud.

@@ -69,10 +69,11 @@ A LAN-hosted OpenAI-compatible server (ollama / llama.cpp server via
 `openaiLlm` with a custom base URL) is the middle path: local-network privacy
 and no per-token cost, with bigger models than the device could run.
 
-**Buttress (BRICKS remote inference)** is the other middle path: the `llm`
-(GGML), `mlxLlm`, and `speechInference` generators can offload transparently
-to a workspace-bound GPU server on the LAN — same generator, same events, and
-a `use-local` fallback that keeps the offline story intact when the server is
+**Buttress (BRICKS remote inference)** is the other middle path: `llm`
+(GGML), `mlxLlm`, `speechInference`, `ggmlTts`, `typedDecision`, `onnxStt`,
+`tts`, and `vectorStore` (`ggml` source) can offload transparently to a
+workspace-bound GPU server on the LAN — same generator, same events, and a
+`use-local` fallback that keeps the offline story intact when the server is
 unreachable. Prefer it over the `openaiLlm` route when the app should keep its
 on-device pipeline shape. Setup (server install, workspace binding, the
 `buttressConnectionSettings` property) is covered by the built-in `bricks-ctor`
