@@ -16,7 +16,7 @@
       "source": "./plugins/ai-toolkit",
       "displayName": "AI Features Toolkit",
       "description": "Choose the right AI generator and model for each device, then wire voice, RAG, and generative-media features with proven patterns.",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "category": "ai"
     },
     {
