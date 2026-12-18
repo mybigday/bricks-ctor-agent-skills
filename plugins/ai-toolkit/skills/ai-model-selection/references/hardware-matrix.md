@@ -1,8 +1,8 @@
 # Hardware & Acceleration Matrix
 
-Distilled from the platform feature-support table and the `llm` generator's
-hardware notes. "Accel Variant" is the generator property that selects the
-desktop backend.
+Distilled from the platform feature-support table, the `llm` generator's
+hardware notes, and mobile OS memory-headroom rules. "Accel Variant" is the
+generator property that selects the desktop backend.
 
 ## LLM (GGML / llama.cpp)
 
@@ -14,8 +14,8 @@ in the built-in `bricks-ctor` skill's `references/buttress.md`).
 
 | Platform | Acceleration | Notes |
 |---|---|---|
-| iOS / tvOS | Metal (+ CPU) | Recommended M1+ / A17+ class chips for GPU accel |
-| Android | CPU; OpenCL **only Adreno 700+**; Hexagon NPU **Snapdragon 8 Gen 1+** | Android 13+ recommended; other GPUs unsupported → CPU |
+| iOS / tvOS | Metal (+ CPU) | iOS 18+ for Metal GPU offload; M1+ / A17+ class chips recommended; GPU offload disabled on simulators |
+| Android | CPU; OpenCL **only Adreno 700+** (with `i8mm` + `dotprod`); Hexagon NPU **Snapdragon 8 Gen 1+** | Android 13+ recommended; non-Adreno GPUs fall back to CPU; prefer `Q4_0` for ≥ 3B models |
 | Linux x86_64 | Vulkan or CUDA (Accel Variant) | Hexagon NPU on Qualcomm Dragonwing IQ9+ |
 | Linux arm64 | CUDA (or CPU) | |
 | macOS arm64 | Metal | M1+ recommended |
@@ -54,14 +54,32 @@ on load for web targets.
 
 Same acceleration pattern as LLM; same RAM caution.
 
-## Quick RAM ladder (rule of thumb)
+## Device Memory, OS Headroom & RAM Ladder
 
-| Device RAM | On-device LLM budget |
-|---|---|
-| < 4 GB | none (NPU vendor bundles / tiny ONNX / Buttress offload / LAN server) |
-| 4–8 GB | 0.5B–2B @ Q4 (prefer NPU generators on supported silicon) |
-| 8–12 GB | 1B–4B @ Q4–Q5 comfortable (the `llm` generator's supported floor is >8 GB) |
-| 16 GB+ / dGPU | 7–8B @ Q4–Q6 |
+Physical RAM is not usable model RAM. Size models to the OS killer ceiling, not
+the sticker spec:
+
+- **Cold-start memory budget:** `min(60% of physical RAM, RAM - 1.2 GB)` for
+  weights + KV cache + runtime overhead (+ `1.1×` projector size when vision is
+  enabled).
+- **OS memory ceilings:** iOS jetsam kills apps tightly (6 GB phone ≈ 1.7 GB
+  peak load; 8 GB phone ≈ 3–3.5 GB; M-series iPad ≥ 8 GB ≈ 6 GB). Android LMK
+  needs 25–35% physical RAM left free.
+- **Multimodal gate:** require **≥ 5.5 GB physical RAM and ≥ 6 CPU cores**
+  before enabling on-device vision (`mmproj`).
+- **Platform quantization:** use `Q4_K_M` on Apple Metal and desktop; prefer
+  `Q4_0` on Android for ≥ 3B models (faster ARM/Hexagon repack and lower peak
+  RAM).
+
+| Device tier & RAM | SoC / platform floor | On-device LLM budget |
+|---|---|---|
+| **Unsupported (< 4 GB)** | Any | None on-device; offload to Buttress / LAN server, or use vendor NPU bundles where available |
+| **Low (4–6 GB, below `llm` > 8 GB floor)** | Entry mobile / tablet | Prefer Buttress offload or NPU presets; if local fallback is forced, 0.8B–1.2B @ `Q4_K_M` |
+| **Mid (6–8 GB, below `llm` > 8 GB floor)** | Mid mobile / tablet (A14–A18, `dotprod` ARM) | Prefer Buttress offload; local fallback up to ~2B @ `Q4_K_M` / `Q4_0` |
+| **High (8–12 GB — `llm` supported floor)** | A17+/M1+ Metal, Snapdragon 8 Gen 1+ / Adreno 700+ | 2B–4B class (`Q4_K_M` iOS/Metal, `Q4_0` Android); vision viable on ≥ 6 cores |
+| **Flagship mobile / tablet (8–12 GB+ flagship SoC)** | A17 Pro / A18 Pro / M-series iPad, 12 GB+ flagship Android | 4B class (`Q4_K_M` / `Q4_0`) including vision |
+| **Desktop / ≥ 16 GB RAM or dGPU** | Metal / CUDA / Vulkan | 9B–12B @ `Q4_K_M` / `Q4_0` (or larger when VRAM permits) |
+| **Buttress GPU server** | Dedicated GPU or high-RAM unified memory | Scales to 35B+ MoE — see [references/buttress-models.md](references/buttress-models.md) |
 
 KV-cache reminder: memory grows with context length — halve the context before
 shrinking the model.
